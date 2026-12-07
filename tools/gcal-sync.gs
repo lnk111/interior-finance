@@ -16,6 +16,11 @@ var CONFIG = {
   EVERY_MINUTES: 5,
 };
 
+// 현장별 색 (구글 일정 색 번호). 앱 달력처럼 현장 등록순으로 돌려 쓴다.
+// 파랑, 빨강, 초록, 주황, 보라, 노랑, 청록, 분홍, 연두, 연보라
+var SITE_COLORS = ['9', '11', '10', '6', '3', '5', '7', '4', '2', '1'];
+var NO_SITE_COLOR = '8';   // 현장이 없는 일정은 회색
+
 /** 최초 1회 실행: 캘린더 생성 + 자동 실행 등록 + 첫 동기화 */
 function setup() {
   if (Session.getScriptTimeZone() !== CONFIG.TIME_ZONE) {
@@ -57,6 +62,7 @@ function buildWanted_(sites, schedules, procs, from, to) {
   var todayStr = format_(today_());
   var fromStr = format_(from);
   var toStr = format_(to);
+  var colors = siteColorMap_(sites);
 
   function add(id, ev) {
     if (ev.end < fromStr || ev.start > toStr) return;
@@ -78,6 +84,7 @@ function buildWanted_(sites, schedules, procs, from, to) {
     add('sch:' + key, {
       title: title, start: sc.date, end: end,
       time: timed ? sc.time : '', description: lines.join('\n'),
+      color: colors[sc.site] || NO_SITE_COLOR,
     });
   });
 
@@ -100,11 +107,28 @@ function buildWanted_(sites, schedules, procs, from, to) {
       add('proc:' + procKey + ':' + phaseKey, {
         title: (ph.name || '공정') + ' · ' + site.name,
         start: start, end: end, time: '', description: '',
+        color: colors[site.name],
       });
     });
   });
 
   return wanted;
+}
+
+// 현장명 → 색. 등록순(createdAt 오름차순) 배정이라 같은 현장은 늘 같은 색이다.
+function siteColorMap_(sites) {
+  var map = {};
+  var count = 0;
+  Object.keys(sites)
+    .map(function (key) { return sites[key]; })
+    .filter(function (s) { return s && s.name; })
+    .sort(function (a, b) {
+      return (a.createdAt || a._createdAt || 0) - (b.createdAt || b._createdAt || 0);
+    })
+    .forEach(function (s) {
+      if (!map[s.name]) map[s.name] = SITE_COLORS[count++ % SITE_COLORS.length];
+    });
+  return map;
 }
 
 // ── 캘린더를 목록에 맞추기 ────────────────────────────────────
@@ -119,6 +143,10 @@ function applyToCalendar_(cal, wanted, from, to) {
       return;
     }
     kept[id] = true;
+    if (event.getColor() !== ev.color) {   // 색만 다르면 다시 만들지 않고 칠한다
+      event.setColor(ev.color);
+      Utilities.sleep(150);
+    }
   });
 
   Object.keys(wanted).forEach(function (id) {
@@ -145,6 +173,7 @@ function createEvent_(cal, id, ev) {
   }
   event.setTag('mfId', id);
   event.setTag('mfHash', hash_(ev));
+  event.setColor(ev.color);
 }
 
 // ── 보조 함수 ──────────────────────────────────────────────
