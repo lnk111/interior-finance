@@ -73,6 +73,11 @@ const KR_SPECIAL_DAYS = {
 };
 function krSpecial(dateStr) { return KR_SPECIAL_DAYS[dateStr] || ''; }
 
+// 구글 캘린더 "디자인포 현장일정" — tools/gcal-sync.gs가 앱 일정을 이 캘린더에 반영한다.
+// 공유받은 계정만 볼 수 있으며, 아래 주소는 각자의 구글 캘린더 목록에 추가하는 화면을 연다.
+const GCAL_ID = '9224cd666eeacdc9b1dd5ea9d2131d88a37a72498af3f35cb4eed384ff220737@group.calendar.google.com';
+const GCAL_ADD_URL = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(GCAL_ID);
+
 // AS관리로 넘어간 현장도 달력에는 "지난 공정"을 그대로 남긴다. 오늘 이후 날짜는 예전처럼 표시하지 않는다.
 function _calIsAsSite(site) { return site.status === 'as' || site.status === 'AS관리'; }
 
@@ -196,6 +201,7 @@ function _buildCalendarHtml() {
   return `
     <div class="page-header">
       <div><h1 class="h-title" style="font-weight:600;">달력</h1></div>
+      <a href="${GCAL_ADD_URL}" target="_blank" rel="noopener" style="margin-left:auto;align-self:center;flex-shrink:0;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:8px 12px;border-radius:999px;text-decoration:none;">구글 캘린더 연동</a>
     </div>
     <div class="page-body" style="padding-top:0;">
       <div style="display:flex;align-items:center;justify-content:center;gap:28px;margin:4px 0 14px;">
