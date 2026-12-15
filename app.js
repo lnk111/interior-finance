@@ -234,7 +234,7 @@ function renderHomeTipsHtml() {
 
 // 최근 거래 내역 — 은행앱 스타일, 월별 그룹(달 바뀔 때만 가로줄)
 function renderRecentTxHtml() {
-  const rows = (M.recent || []).slice(0, 5);
+  const rows = (M.recent || []).filter(r => AUTH.can('revenue') || r.kind !== '매출').slice(0, 5);
   if (!rows.length) return `<div class="empty" style="padding:20px;font-size:13px;">거래 내역이 없어요</div>`;
   const groups = [];
   rows.forEach(r => {
@@ -657,7 +657,7 @@ function inputStepDetail() {
 function inputStepTypeSite() {
   const st = inputState;
   const PIN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.686-6-10a6 6 0 0112 0c0 4.314-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>';
-  const tabHtml = ['매입','매출','AS'].map(t => {
+  const tabHtml = ['매입','매출','AS'].filter(t => t !== '매출' || AUTH.can('revenue')).map(t => {
     const on = st.tab === t;
     return `<button data-iact="tab" data-val="${t}" style="flex:1;background:none;border:0;padding:0 0 10px;cursor:pointer;font-family:inherit;font-size:18px;font-weight:${on?'700':'500'};color:${on?'var(--ink)':'var(--muted)'};position:relative;text-align:center;">${t}<span style="position:absolute;left:0;right:0;bottom:-1px;height:2.5px;background:${on?'var(--ink)':'transparent'};border-radius:2px;"></span></button>`;
   }).join('');
@@ -725,7 +725,7 @@ function inputStepType() {
     ['매입','📦','자재·인건비 등 지출'],
     ['매출','💰','고객에게 받은 금액'],
     ['AS','🔧','시공 후 사후관리'],
-  ];
+  ].filter(t => t[0] !== '매출' || AUTH.can('revenue'));
   const banner = M.unsorted>0
     ? `<button class="unsorted-banner" data-iact="pending" style="margin-bottom:14px;">
         <span class="pill pill-warn">📋 미정리 ${M.unsorted}</span>

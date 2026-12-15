@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
 #loading-screen {
   position: fixed; inset: 0; z-index: 9999;
@@ -59,35 +60,18 @@
       <div class="login-logo">머니<span>플로우</span></div>
       <div class="login-tag">인테리어 현장 손익 관리</div>
     </div>
-    <!-- 최초 실행: 실장(대표 권한) 계정이 아직 없을 때만 자동으로 표시됨 -->
-    <form id="login-setup-form" class="login-form" style="display:none;">
-      <p class="login-foot" style="margin:0 0 14px;">처음 시작하시는군요 — 실장 로그인 계정을 먼저 만들어주세요.</p>
+    <form id="login-form" class="login-form" autocomplete="on">
       <div class="field">
-        <label class="field-label">이름</label>
-        <input class="input" id="setup-name" placeholder="김영애" required autocomplete="name">
+        <label class="field-label">이름 또는 이메일</label>
+        <input class="input" id="login-name" name="username" placeholder="직원은 이름, 실장·팀장은 이메일" required autocomplete="username" autocapitalize="off">
       </div>
       <div class="field">
-        <label class="field-label">로그인 PIN <span style="color: var(--muted); font-weight: 400;">4자리</span></label>
-        <input class="input" id="setup-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required>
+        <label class="field-label">비밀번호</label>
+        <input class="input" id="login-pw" name="password" type="password" placeholder="비밀번호" required autocomplete="current-password">
       </div>
-      <div class="field">
-        <label class="field-label">PIN 확인</label>
-        <input class="input" id="setup-pin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">실장 계정 만들기</button>
-    </form>
-
-    <form id="login-form" class="login-form">
-      <div class="field">
-        <label class="field-label">이름</label>
-        <input class="input" id="login-name" placeholder="이름을 입력해주세요" required autocomplete="name">
-      </div>
-      <div class="field">
-        <label class="field-label">전화번호 <span style="color: var(--muted); font-weight: 400;">뒤 4자리</span></label>
-        <input class="input" id="login-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required>
-      </div>
+      <div id="login-error" role="alert" style="min-height:20px;color:#C0392B;font-size:14px;margin:-4px 0 6px;"></div>
       <button type="submit" class="btn btn-primary btn-block">로그인</button>
-      <p class="login-foot">계정이 없으신가요? 실장에게 등록을 요청해주세요.</p>
+      <p class="login-foot">계정이 없으신가요? 실장님께 문의해주세요.</p>
     </form>
   </div>
 </div>

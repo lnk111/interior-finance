@@ -26,7 +26,6 @@ window.FB = {
   scheduleData: {},
   photoData: {},
   renderData: {},
-  bossAccount: null,
   connected: false,
 };
 
@@ -880,7 +879,6 @@ function initFirebase() {
     }
     onDataChange();
   });
-  db.ref('bossAccount').on('value', snap => { FB.bossAccount = snap.val() || null; onDataChange(); });
 
   // procData 대량 캐시(_procAll) — 다른 데이터와 병렬로 즉시 로드
   // 공사진행률, 달력 등에서 사용되므로 첫 화면에 바로 필요함
@@ -1148,9 +1146,7 @@ window.FB_API = {
   },
 
   // 대표 로그인 계정 저장 (신규 생성 · 이름/PIN 변경 공용)
-  async saveBossAccount(data) {
-    await db.ref('bossAccount').set(data);
-  },
+
 
   // 직원 저장
   async saveStaff(data, key = null) {
@@ -1265,102 +1261,32 @@ window.FB_API = {
   async deleteProcPhase(siteName, phaseKey) {
     await db.ref('procData/' + encKey(siteName) + '/' + phaseKey).remove();
   },
-
-  // 보스 계정 확인 (PIN 검증) — 예전 데이터에 PIN이 숫자로 저장된 경우가 있어 문자열로 맞춰 비교
-  async checkBossPin(name, pin) {
-    const snap = await db.ref('bossAccount').once('value');
-    const boss = snap.val();
-    return boss && String(boss.pin) === String(pin) && boss.name === name;
-  },
-
-  // 직원 PIN 검증
-  async checkStaffPin(name, pin) {
-    const snap = await db.ref('staffData').once('value');
-    const staffData = snap.val() || {};
-    return Object.values(staffData).find(s => s.name === name && String(s.pin) === String(pin) && !s.resignDate);
-  },
 };
 
-// auth.js 로그인을 Firebase PIN 검증으로 교체
-window._originalBootAuth = window.bootAuth;
+// 로그인 폼 처리 (Firebase Authentication)
 document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('login-form');
-  const setupForm = document.getElementById('login-setup-form');
   if (!form) return;
 
-  // 대표 계정이 아직 없으면(최초 실행) 일반 로그인 대신 대표 계정 만들기 화면을 보여줌
-  db.ref('bossAccount').once('value').then(snap => {
-    if (!snap.exists() && setupForm) {
-      form.style.display = 'none';
-      setupForm.style.display = 'flex';
-    }
-  }).catch(() => {});
-
-  if (setupForm) {
-    setupForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('setup-name').value.trim();
-      const pin = document.getElementById('setup-pin').value;
-      const pin2 = document.getElementById('setup-pin2').value;
-      if (!name || !/^\d{4}$/.test(pin)) { alert('이름과 4자리 PIN을 입력해주세요.'); return; }
-      if (pin !== pin2) { alert('PIN이 서로 달라요. 다시 확인해주세요.'); return; }
-
-      const setupBtn = setupForm.querySelector('button[type=submit]');
-      if (setupBtn) { setupBtn.disabled = true; setupBtn.textContent = '만드는 중...'; }
-      try {
-        await FB_API.saveBossAccount({ name, pin });
-        AUTH.login(name, pin, 'boss');
-        bootAuth();
-        if (window.navigate) window.navigate('home');
-      } catch (err) {
-        alert('연결 오류. 잠시 후 다시 시도해주세요.');
-        if (setupBtn) { setupBtn.disabled = false; setupBtn.textContent = '실장 계정 만들기'; }
-      }
-    });
-  }
-
-  // 기존 이벤트 제거 후 새로 등록
-  const newForm = form.cloneNode(true);
-  form.parentNode.replaceChild(newForm, form);
-
-  newForm.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = document.getElementById('login-name').value.trim();
-    const pin = document.getElementById('login-pin').value;
+    const idInput = document.getElementById('login-name');
+    const pwInput = document.getElementById('login-pw');
+    const errEl = document.getElementById('login-error');
+    const btn = form.querySelector('button[type=submit]');
+    if (errEl) errEl.textContent = '';
 
-    if (!name || pin.length < 4) {
-      alert('이름과 전화번호 뒤 4자리를 입력해주세요.');
-      return;
-    }
+    const id = idInput.value.trim();
+    const pw = pwInput.value;
+    if (!id || !pw) { if (errEl) errEl.textContent = '이름(또는 이메일)과 비밀번호를 입력해주세요.'; return; }
 
-    const btn = newForm.querySelector('button[type=submit]');
     if (btn) { btn.disabled = true; btn.textContent = '확인 중...'; }
-
     try {
-      // 보스 체크
-      const isBoss = await FB_API.checkBossPin(name, pin);
-      if (isBoss) {
-        AUTH.login(name, pin, 'boss');
-        bootAuth();
-        if (window.navigate) window.navigate('home');
-        return;
-      }
-      // 직원 체크
-      const staff = await FB_API.checkStaffPin(name, pin);
-      if (staff) {
-        const role = staff.role || 'staff';
-        AUTH.login(name, pin, role, staff.position || '');
-        bootAuth();
-        if (window.navigate) window.navigate('home');
-        return;
-      }
-      alert('이름 또는 전화번호 뒤 4자리가 올바르지 않아요.');
+      await AUTH.login(id, pw);
+      location.reload();   // 깨끗한 상태로 앱 시작 (로그인된 세션으로 리스너가 열린다)
     } catch (err) {
-      // Firebase 연결 실패 시 기존 PIN(3073/1212)으로 fallback
-      if (pin === '3073') { AUTH.login(name, pin, 'boss'); bootAuth(); if (window.navigate) window.navigate('home'); return; }
-      if (pin === '1212') { AUTH.login(name, pin, 'staff'); bootAuth(); if (window.navigate) window.navigate('home'); return; }
-      alert('연결 오류. 잠시 후 다시 시도해주세요.');
-    } finally {
+      if (errEl) errEl.textContent = err.message || '로그인에 실패했어요.';
+      pwInput.value = '';
       if (btn) { btn.disabled = false; btn.textContent = '로그인'; }
     }
   });
@@ -1421,7 +1347,11 @@ window.bootAuth = function() {
       console.warn('[캐시 복원 실패]', e.message);
     }
     _hydrateScheduleCache();   // 홈 스냅샷 캐시가 없거나 만료돼도 전체 일정 캐시는 복원
-    initFirebase();
+    // 로그인이 실제로 유효할 때만 DB 연결 시작 (규칙이 로그인 필수라 미로그인 상태로는 읽을 수 없다)
+    AUTH.whenReady().then(user => {
+      if (user && user.uid === AUTH.uid()) { initFirebase(); }
+      else { AUTH.logout().then(() => location.reload()); }
+    });
   }
   return result;
 };

@@ -552,10 +552,6 @@ function modalStaff(key = null) {
           ${roleOpts.map(r => `<label><input type="radio" name="staff-role" value="${r.v}" ${(s.role || 'staff') === r.v ? 'checked' : ''}><span>${r.label}</span></label>`).join('')}
         </div>
       </div>
-      <div class="field">
-        <label class="field-label">로그인 PIN <span class="req">*</span> <span class="muted">4자리 숫자</span></label>
-        <input class="input" id="staff-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" value="${s.pin || ''}">
-      </div>
       <div class="grid-2">
         <div class="field">
           <label class="field-label">직책</label>
@@ -586,19 +582,17 @@ async function staffSave(key) {
   const name = document.getElementById('staff-name').value.trim();
   const roleEl = document.querySelector('input[name="staff-role"]:checked');
   const role = roleEl ? roleEl.value : 'staff';
-  const pin = document.getElementById('staff-pin').value.trim();
   const position = document.getElementById('staff-position').value.trim();
   const joinDate = document.getElementById('staff-joindate').value;
   const salary = Number(document.getElementById('staff-salary').value.replace(/[^0-9]/g, '')) || 0;
   const memo = document.getElementById('staff-memo').value.trim();
 
   if (!name) { alert('이름을 입력해주세요.'); return; }
-  if (!/^\d{4}$/.test(pin)) { alert('PIN은 숫자 4자리로 입력해주세요.'); return; }
 
   const btn = document.querySelector('.modal-foot .btn-primary');
   if (btn) { btn.disabled = true; btn.textContent = '저장 중...'; }
   try {
-    await FB_API.saveStaff({ name, role, pin, position, joinDate, salary, memo }, key || null);
+    await FB_API.saveStaff({ name, role, position, joinDate, salary, memo }, key || null);
     closeModal();
   } catch (e) {
     console.error(e);
@@ -618,52 +612,6 @@ async function staffResign(key) {
   }
 }
 
-// 대표 로그인 계정 (이름 + PIN) 생성·변경
-function modalBossAccount() {
-  const b = window.FB?.bossAccount || {};
-  return openModal(`
-    ${modalHeader('👑 실장 로그인 계정', b.pin ? '기존 정보를 바꾸면 즉시 적용돼요' : '아직 설정되지 않았어요')}
-    <div class="modal-body">
-      <div class="field">
-        <label class="field-label">이름 <span class="req">*</span></label>
-        <input class="input" id="boss-name" placeholder="김영애" value="${b.name || ''}">
-      </div>
-      <div class="field">
-        <label class="field-label">로그인 PIN <span class="req">*</span> <span class="muted">4자리 숫자</span></label>
-        <input class="input" id="boss-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
-      </div>
-      <div class="field">
-        <label class="field-label">PIN 확인 <span class="req">*</span></label>
-        <input class="input" id="boss-pin2" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button class="btn btn-ghost" onclick="closeModal()">취소</button>
-      <button class="btn btn-primary" onclick="bossAccountSave()">저장</button>
-    </div>
-  `);
-}
-
-async function bossAccountSave() {
-  const name = document.getElementById('boss-name').value.trim();
-  const pin = document.getElementById('boss-pin').value.trim();
-  const pin2 = document.getElementById('boss-pin2').value.trim();
-  if (!name) { alert('이름을 입력해주세요.'); return; }
-  if (!/^\d{4}$/.test(pin)) { alert('PIN은 숫자 4자리로 입력해주세요.'); return; }
-  if (pin !== pin2) { alert('PIN이 서로 달라요. 다시 확인해주세요.'); return; }
-
-  const btn = document.querySelector('.modal-foot .btn-primary');
-  if (btn) { btn.disabled = true; btn.textContent = '저장 중...'; }
-  try {
-    await FB_API.saveBossAccount({ name, pin });
-    closeModal();
-    alert('저장했어요. 다음 로그인부터 이 정보로 로그인하세요.');
-  } catch (e) {
-    console.error(e);
-    alert('저장 실패: ' + e.message);
-    if (btn) { btn.disabled = false; btn.textContent = '저장'; }
-  }
-}
 
 // 5. AS register modal
 function modalAS(editKey = null) {
@@ -917,7 +865,7 @@ function modalTxEdit(entryKey) {
         </div>
         <div class="modal-body">
           <div class="tabs">
-            <button class="tab ${curType==='매출'?'is-active':''}" onclick="txEditSetType('매출',this)">매출</button>
+            ${AUTH.can('revenue') ? `<button class="tab ${curType==='매출'?'is-active':''}" onclick="txEditSetType('매출',this)">매출</button>` : ''}
             <button class="tab ${curType==='매입'?'is-active':''}" onclick="txEditSetType('매입',this)">매입</button>
             <button class="tab ${curType==='AS'?'is-active':''}" onclick="txEditSetType('AS',this)">AS</button>
           </div>
@@ -2033,7 +1981,6 @@ window.MODALS = {
   phase: modalPhase,
   txEdit: modalTxEdit,
   quickTip: modalQuickTip,
-  bossAccount: modalBossAccount,
 };
 
 // Close handlers

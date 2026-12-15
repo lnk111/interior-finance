@@ -488,19 +488,15 @@ function renderSettings() {
       ` : `<div class="locked-card"><div class="lc-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10" width="15" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><div><div class="lc-title">월 고정비 (실장 전용)</div><div class="lc-meta">임대료·급여·마케팅 등 고정 지출은 실장 권한으로만 확인할 수 있어요.</div></div></div>`}
       ${canCsv ? `<div class="settings-group-label">데이터 내보내기</div><button class="btn btn-ghost btn-block">현장별 손익 CSV 다운로드</button>` : ''}
       <div class="settings-group-label">로그인 계정</div>
-      ${canStaffMgmt ? `
       <div class="settings-group">
-        <button class="settings-row" style="width:100%;text-align:left;" onclick="modalBossAccount()">
-          <div style="display:flex;gap:12px;align-items:center;">
-            <div class="avatar" style="width:36px;height:36px;font-size:13px;background:#E8DFCD;border-radius:50%;display:grid;place-items:center;font-weight:700;">👑</div>
-            <div>
-              <div class="sr-key">실장 계정${window.FB?.bossAccount?.name ? ` · ${window.FB.bossAccount.name}` : ''}</div>
-              <div style="font-size:13px;color:var(--muted);margin-top:2px;">${window.FB?.bossAccount?.pin ? 'PIN 설정됨 · 눌러서 변경' : '아직 설정 안 됨 · 눌러서 만들기'}</div>
-            </div>
+        <div class="settings-row" style="width:100%;text-align:left;">
+          <div>
+            <div class="sr-key">${(AUTH.current()?.name || '')} ${AUTH.roleLabel()}</div>
+            <div style="font-size:13px;color:var(--muted);margin-top:2px;">${AUTH.role() === 'boss' ? '대표 권한' : '직원 권한'} · 비밀번호는 실장님께 요청해 바꿀 수 있어요</div>
           </div>
-          <span class="chev">›</span>
-        </button>
+        </div>
       </div>
+      ${canStaffMgmt ? `
       <div class="settings-group-label" style="margin-top:14px;">직원 관리</div>
       <div class="settings-group">
         ${PMS.staff.map(s => `
@@ -536,6 +532,7 @@ function renderSettings() {
 
 // ===== Tax =====
 function renderTax() {
+  if (!AUTH.can('tax')) return '<div class="empty" style="padding:32px 0;">대표 권한만 볼 수 있어요</div>';
   const qHtml = PMS.tax.quarters.map(q => `
     <div class="list-row">
       <div></div>
@@ -564,7 +561,7 @@ function renderTax() {
 // ===== Site Detail =====
 function renderEntryList(siteName, grouped) {
   const entries = Object.entries(window.FB?.entries || {})
-    .filter(([, e]) => e.site === siteName)
+    .filter(([, e]) => e.site === siteName && (AUTH.can('revenue') || e.type !== 'revenue'))
     .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
 
   if (!entries.length) return '<div class="empty" style="padding:16px;">거래 내역이 없어요</div>';
@@ -1108,10 +1105,10 @@ function _sdExecTab() {
   return `
       <div class="section-label" style="margin:18px 0 10px;">실행가</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        ${card('매출', won(s.revenue))}
+        ${AUTH.can('revenue') ? card('매출', won(s.revenue)) : ''}
         ${card('매입', won(s.cost))}
-        ${card('순이익', won(s.profit, s.profit>0?'#DC2626':s.profit<0?'#2563EB':'var(--ink)'))}
-        ${card('이익률', `${s.margin}${unit('%')}`)}
+        ${AUTH.can('revenue') ? card('순이익', won(s.profit, s.profit>0?'#DC2626':s.profit<0?'#2563EB':'var(--ink)')) : ''}
+        ${AUTH.can('revenue') ? card('이익률', `${s.margin}${unit('%')}`) : ''}
       </div>
       <div style="height:6px;background:#F1F1F5;margin:24px calc(-1 * var(--pad)) 18px;"></div>
       <div class="section-label">거래내역
