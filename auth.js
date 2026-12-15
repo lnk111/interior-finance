@@ -79,10 +79,13 @@ window.AUTH = {
     try {
       cred = await _authSvc().signInWithEmailAndPassword(email, password);
     } catch (e) {
-      const code = e && e.code;
+      const code = (e && e.code) || '';
       if (code === 'auth/too-many-requests') throw new Error('시도가 너무 많아요. 잠시 후 다시 해주세요.');
       if (code === 'auth/network-request-failed') throw new Error('인터넷 연결을 확인해주세요.');
-      throw new Error('이름(이메일) 또는 비밀번호가 올바르지 않아요.');
+      const WRONG = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/invalid-login-credentials'];
+      if (WRONG.includes(code)) throw new Error('이름(이메일) 또는 비밀번호가 올바르지 않아요.');
+      // 그 외는 비밀번호 문제가 아니라 설정 문제 — 원인을 알 수 있게 코드를 보여준다
+      throw new Error('로그인 설정 오류예요. 담당자에게 알려주세요. (' + code + ')');
     }
     const session = await this._loadSession(cred.user);
     if (!session) {

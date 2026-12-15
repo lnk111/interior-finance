@@ -2,13 +2,13 @@
 // data.js의 MOCK 데이터를 Firebase 실제 데이터로 교체
 
 const firebaseConfig = {
-  apiKey: "AIzaSyC3ePaFaHhNKLiKBmkEuAGMmHc3aqOxUEM",
+  apiKey: "AIzaSyBzFTjEJWCXsClyKLzu4sWzIsvOt2ByXNs",
   authDomain: "design-for-money-flow.firebaseapp.com",
   databaseURL: "https://design-for-money-flow-default-rtdb.firebaseio.com",
   projectId: "design-for-money-flow",
-  storageBucket: "design-for-money-flow.appspot.com",
-  messagingSenderId: "567890123456",
-  appId: "1:567890123456:web:abcdef1234567890"
+  storageBucket: "design-for-money-flow.firebasestorage.app",
+  messagingSenderId: "192553832797",
+  appId: "1:192553832797:web:e2609c78d9d5bd14e998b4"
 };
 
 firebase.initializeApp(firebaseConfig);
