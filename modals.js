@@ -75,6 +75,12 @@ function modalSiteRegister() {
         <label class="field-label">메모</label>
         <textarea class="input" id="site-reg-memo" rows="2" placeholder="선택사항"></textarea>
       </div>
+      ${window.scheduleAiEnabled && window.scheduleAiEnabled() ? `
+      <div class="field">
+        <label class="field-label">일정표 사진 (선택)</label>
+        <input class="input" type="file" id="site-reg-sched" accept="image/*">
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;">공사 일정표 사진을 올리면 AI가 읽어서 공정과 달력에 넣어드려요. 저장 전에 확인 화면이 나옵니다.</div>
+      </div>` : ''}
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-modal-close>취소</button>
@@ -97,15 +103,18 @@ async function saveSiteRegister() {
   const memo   = document.getElementById('site-reg-memo')?.value?.trim() || '';
   const statusEl = document.querySelector('.status-pick.is-active');
   const status = statusEl ? statusEl.dataset.status : '계약완료';
+  const schedFile = document.getElementById('site-reg-sched')?.files?.[0] || null;
   const btn = document.querySelector('.modal-foot .btn-primary');
   if (btn) { btn.disabled = true; btn.textContent = '저장 중...'; }
   try {
     await window.FB_API.saveSite({ name, client, status, year, month, memo });
-    if (window.seedDefaultPhases) { try { await window.seedDefaultPhases(name); } catch (e) {} }
+    // 일정표 사진이 있으면 AI가 공정을 만들므로 기본 공정은 넣지 않는다 (읽기 실패 시에만 기본 공정으로 대체)
+    if (!schedFile && window.seedDefaultPhases) { try { await window.seedDefaultPhases(name); } catch (e) {} }
     // 리스너 갱신 전이라도 상세 화면이 올바른 현장을 찾도록 로컬 목록에 즉시 반영
     if (window.MOCK && Array.isArray(window.MOCK.sites) && !window.MOCK.sites.some(s => s && s.name === name)) {
       window.MOCK.sites = [{ name, client, status, year, month, memo }, ...window.MOCK.sites];
     }
+    if (schedFile && window.scheduleAiStart) { window.scheduleAiStart(name, schedFile); return; }
     closeModal();
     // 추가 직후 그 현장 상세(일정관리 탭)로 바로 이동 → 공사 일정을 바로 입력할 수 있게
     if (window.openSiteDetail) window.openSiteDetail(name);

@@ -70,3 +70,16 @@ fetch('/api/dashboard').then(r => r.json()).then(data => {
 ## 📝 라이선스
 
 내부 사용 목적.
+
+## 일정표 사진 자동 등록 — AI Worker 배포 (1회)
+
+현장 등록 때 일정표 사진을 올리면 AI가 읽어 공정·달력에 넣어주는 기능입니다. 사진을 읽는 서버(Cloudflare Worker)를 한 번 만들어야 켜집니다.
+
+1. Cloudflare 대시보드 → Workers & Pages → Create → Worker 생성 (이름 예: `mf-schedule-reader`)
+2. 편집기에 `worker/schedule-reader.js` 내용을 통째로 붙여넣고 Deploy
+3. Worker → Settings → Variables and Secrets → `ANTHROPIC_API_KEY` 를 **Secret** 으로 추가 (키는 채팅·코드에 적지 않기)
+4. 배포된 주소(`https://mf-schedule-reader.<계정>.workers.dev`)를 `schedule-ai.js` 맨 위 `SCHEDULE_AI_URL` 에 넣고 GitHub에 올리기
+5. 머니플로우에서 현장 등록 → "일정표 사진" 칸이 보이면 완료
+
+보안: Worker는 머니플로우에 로그인한 사람(Firebase 로그인 토큰)과 `lnk111.github.io` 출처만 허용합니다. 사진 1장당 AI 비용은 보통 수십 원 수준입니다.
+저장 규칙: 공정은 `procData`(달력에도 자동 표시), 미팅·실측 같은 일정은 `scheduleData`에 저장합니다.
