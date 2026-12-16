@@ -55,6 +55,7 @@ const TOOL = {
   input_schema: {
     type: 'object',
     properties: {
+      siteName: { type: 'string', description: '일정표 제목·상단에 적힌 현장명(아파트명, 동·호수, 평형 등을 적힌 그대로). 보이지 않으면 빈 문자열' },
       items: {
         type: 'array',
         items: {
@@ -72,13 +73,14 @@ const TOOL = {
       },
       comment: { type: 'string', description: '사진에서 읽기 어려웠던 점이나 사용자가 확인해야 할 점 (없으면 빈 문자열)' },
     },
-    required: ['items', 'comment'],
+    required: ['siteName', 'items', 'comment'],
   },
 };
 
-async function readSchedule(env, { image, mediaType, siteName, today, phaseNames }) {
+async function readSchedule(env, { image, mediaType, today, phaseNames }) {
   const prompt =
-    `이 사진은 아파트 인테리어 현장 "${siteName || ''}"의 공사 일정표입니다. 사진에 적힌 공정·일정을 빠짐없이 읽어 save_schedule 도구로 기록하세요.\n` +
+    `이 사진은 아파트 인테리어 현장의 공사 일정표입니다. 일정표에 적힌 현장명과 공정·일정을 빠짐없이 읽어 save_schedule 도구로 기록하세요.\n` +
+    `- 현장명은 사진에 적힌 그대로 siteName에 넣으세요. 없으면 빈 문자열(추측 금지).\n` +
     `- 오늘 날짜는 ${today} 입니다. 연도가 적혀 있지 않으면 오늘과 가장 가까운 앞으로의 날짜로 추정하세요.\n` +
     `- 날짜는 반드시 YYYY-MM-DD. 월/일만 있으면 연도를 채우고, 기간(예: 12/20~12/22)은 start와 end로 나눕니다.\n` +
     `- 공정(철거·전기·목공·타일·도배·마루·가구 등 공사 작업)은 kind=phase, 미팅·실측·쇼룸 방문·계약·입주·청소 점검 같은 일정은 kind=event.\n` +
@@ -125,7 +127,6 @@ export default {
     try {
       const out = await readSchedule(env, {
         image: body.image, mediaType: body.mediaType,
-        siteName: String(body.siteName || '').slice(0, 80),
         today: /^\d{4}-\d{2}-\d{2}$/.test(body.today || '') ? body.today : new Date().toISOString().slice(0, 10),
         phaseNames: Array.isArray(body.phaseNames) ? body.phaseNames.slice(0, 60).map(s => String(s).slice(0, 30)) : [],
       });
