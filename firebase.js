@@ -524,7 +524,7 @@ async function _migrateEntryEmbeddedPhotos(key, entry, embedded) {
     const urls = await _migrateItemPhotos(embedded, folder, tags);
     if (!urls.length) return;
     await db.ref('entryPhotos/' + key).set({ photos: urls });
-    await db.ref('entries/' + key).update({
+    await db.ref(_entPath(key)).update({
       imageBase64: null, extraPhotos: null,
       photoCount: urls.length, hasPhoto: true,
     });
@@ -649,7 +649,7 @@ window.migrateEntriesPhotosToCloudinary = async function(onProgress) {
         await db.ref('entryPhotos/' + key).set({ photos: urls });
       }
       // entries에서 base64 제거, URL은 메타데이터로 저장
-      await db.ref('entries/' + key).update({
+      await db.ref(_entPath(key)).update({
         imageBase64: null,
         extraPhotos: null,
         photoCount: urls.length,
@@ -767,7 +767,7 @@ window.migrateEntryPhotos = async function(onProgress) {
     if (Array.isArray(e.extraPhotos)) e.extraPhotos.forEach(p => { if (p) photos.push(p); });
     try {
       if (photos.length) await db.ref('entryPhotos/' + k).set({ photos });
-      await db.ref('entries/' + k).update({ imageBase64: null, extraPhotos: null, photoCount: photos.length, hasPhoto: photos.length > 0 });
+      await db.ref(_entPath(k)).update({ imageBase64: null, extraPhotos: null, photoCount: photos.length, hasPhoto: photos.length > 0 });
     } catch (err) {}
     done++;
     if (onProgress) onProgress(done, keys.length);
@@ -818,6 +818,36 @@ window.seedDefaultPhases = async function(siteName) {
   await Promise.all(tasks);
 };
 
+// ── 매출·급여 분리 이전 (대표 로그인 시 1회, 멱등) ──
+// 예전에 entries 안에 섞여 있던 매출 거래 → revenueEntries, staffData 안의 salary → staffPrivate.
+// 여러 경로를 한 번의 update로 보내므로 중간에 끊겨도 반만 옮겨지는 일이 없다(전부 또는 아무것도).
+async function _migrateSensitive() {
+  if (window.AUTH?.role?.() !== 'boss' || FB._migrating) return;
+  if (!FB._costReady || !FB._revReady || !FB._staffPub || !FB._staffPrivReady) return;
+  FB._migrating = true;
+  try {
+    const u = {};
+    let nRev = 0, nSal = 0;
+    Object.entries(FB._entCost || {}).forEach(([k, e]) => {
+      if (e && e.type === 'revenue') { u['revenueEntries/' + k] = e; u['entries/' + k] = null; nRev++; }
+    });
+    Object.entries(FB._staffPub || {}).forEach(([k, st]) => {
+      if (st && st.salary != null) { u['staffPrivate/' + k + '/salary'] = st.salary; u['staffData/' + k + '/salary'] = null; nSal++; }
+    });
+    if (!nRev && !nSal) return;
+    await db.ref().update(u);
+    console.info('[보안 이전 완료] 매출 ' + nRev + '건, 급여 ' + nSal + '명');
+  } catch (e) {
+    console.warn('[보안 이전 실패 — 다음 로그인 때 다시 시도]', e && e.message);
+  } finally {
+    FB._migrating = false;
+  }
+}
+
+// 거래가 저장된 위치 (매출은 revenueEntries, 나머지는 entries)
+function _entNode(type) { return type === 'revenue' ? 'revenueEntries' : 'entries'; }
+function _entPath(key) { return (FB._entRev && FB._entRev[key] ? 'revenueEntries/' : 'entries/') + key; }
+
 // ── Firebase 리스너 초기화 ──
 function initFirebase() {
   // 연결 상태
@@ -842,26 +872,58 @@ function initFirebase() {
       .then(ok => { if (!ok) FB._summarySeedFailed = true; })
       .finally(() => { FB._summarySeeding = false; });
   }
-  db.ref('summary').on('value', snap => {
-    FB._summary = snap.val() || null;
+  // 🔒 매출·급여·합계는 대표(실장/팀장)만 읽을 수 있다. 직원 계정은 해당 노드를 구독하지 않는다.
+  const _isBoss = window.AUTH?.role?.() === 'boss';
+  if (_isBoss) {
+    db.ref('summary').on('value', snap => {
+      FB._summary = snap.val() || null;
+      FB._summaryReady = true;
+      _maybeSeedSummary();
+      onDataChange();
+    });
+  } else {
+    FB._summary = null;
     FB._summaryReady = true;
-    _maybeSeedSummary();
-    onDataChange();
-  });
+  }
 
   // 전체 entries — 예전과 동일하게 즉시 로드(회귀 방지). ensureEntries()는 호출부 호환용 별칭.
-  db.ref('entries').on('value', snap => {
-    FB.entries = snap.val() || {};
+  // 거래는 두 곳에 나눠 저장한다: entries(매입·AS, 로그인한 모두) / revenueEntries(매출, 대표만).
+  // 화면 코드는 예전처럼 FB.entries 하나만 보도록 메모리에서 합쳐 준다.
+  function _entriesChanged() {
+    if (!FB._costReady || !FB._revReady) return;
+    FB.entries = Object.assign({}, FB._entCost || {}, FB._entRev || {});
     FB._entriesReady = true;
     _maybeSeedSummary();
+    _migrateSensitive();
     onDataChange();
-  });
+  }
+  db.ref('entries').on('value', snap => { FB._entCost = snap.val() || {}; FB._costReady = true; _entriesChanged(); });
+  if (_isBoss) {
+    db.ref('revenueEntries').on('value', snap => { FB._entRev = snap.val() || {}; FB._revReady = true; _entriesChanged(); });
+  } else {
+    FB._entRev = {}; FB._revReady = true;
+  }
   FB._entriesLoaded = true;
   window.ensureEntries = function() {};
 
-  db.ref('staffData').on('value', snap => { FB.staffData = snap.val() || {}; onDataChange(); });
+  // 직원 정보는 staffData(이름·직책 등, 모두) + staffPrivate(급여, 대표만)로 나눠 저장 → 메모리에서 합친다.
+  function _staffChanged() {
+    const pub = FB._staffPub || {};
+    const priv = FB._staffPriv || {};
+    const out = {};
+    Object.keys(pub).forEach(k => {
+      const rec = Object.assign({}, pub[k]);
+      if (priv[k] && priv[k].salary != null) rec.salary = priv[k].salary;
+      out[k] = rec;
+    });
+    FB.staffData = out;
+    _migrateSensitive();
+    onDataChange();
+  }
+  db.ref('staffData').on('value', snap => { FB._staffPub = snap.val() || {}; _staffChanged(); });
+  if (_isBoss) db.ref('staffPrivate').on('value', snap => { FB._staffPriv = snap.val() || {}; FB._staffPrivReady = true; _staffChanged(); });
   db.ref('asData').on('value', snap => { FB.asData = snap.val() || {}; onDataChange(); });
-  db.ref('fixedCosts').on('value', snap => { FB.fixedCosts = snap.val() || {}; onDataChange(); });
+  if (_isBoss) db.ref('fixedCosts').on('value', snap => { FB.fixedCosts = snap.val() || {}; onDataChange(); });
   db.ref('knowhow').on('value', snap => { FB.knowhow = snap.val() || {}; onDataChange(); });
   db.ref('scheduleData').on('value', snap => {
     const next = snap.val() || {};
@@ -1000,7 +1062,7 @@ window.recomputeSummary = async function(btn) {
   if (btn) { btn.disabled = true; btn.textContent = '집계 계산 중…'; }
   try {
     // entries가 이미 메모리에 있으면 재다운로드 없이 그걸로 계산
-    const all = FB._entriesReady ? (FB.entries || {}) : ((await db.ref('entries').once('value')).val() || {});
+    const all = FB._entriesReady ? (FB.entries || {}) : Object.assign({}, (await db.ref('entries').once('value')).val() || {}, (await db.ref('revenueEntries').once('value')).val() || {});
     const total = { revenue: 0, cost: 0, as: 0 };
     const bySite = {};
     let count = 0;
@@ -1049,22 +1111,28 @@ window.FB_API = {
     // 집계 델타 대상 — 금액/현장/종류가 바뀔 수 있으므로 수정 시 이전 값을 조회한다.
     const newAgg = { type: rest.type, site: rest.site, amount: rest.amount };
     if (key) {
-      let oldAgg = null;
+      let oldAgg = null, oldFull = null;
       try {
-        const s = await db.ref('entries/' + key).once('value');
+        const s = await db.ref(_entPath(key)).once('value');
         const o = s.val();
-        if (o) oldAgg = { type: o.type, site: o.site, amount: o.amount };
+        if (o) { oldFull = o; oldAgg = { type: o.type, site: o.site, amount: o.amount }; }
       } catch (e) {}
+      // 종류(매출↔매입)가 바뀌면 저장 위치도 옮겨야 한다 — 한 번의 update로 이동
+      const oldNode = _entPath(key).split('/')[0];
+      const newNode = _entNode(rest.type != null ? rest.type : (oldFull && oldFull.type));
+      const writeEntry = (oldNode !== newNode && oldFull)
+        ? db.ref().update({ [newNode + '/' + key]: Object.assign({}, oldFull, rest), [oldNode + '/' + key]: null })
+        : db.ref(_entPath(key)).update(rest);
       // 서로 의존하지 않는 쓰기는 동시에 보낸다 — 순차 대기하면 왕복 시간이 그대로 쌓인다
       await Promise.all([
-        db.ref('entries/' + key).update(rest),
+        writeEntry,
         hasPhotoField
           ? (photos.length ? db.ref('entryPhotos/' + key).set({ photos }) : db.ref('entryPhotos/' + key).remove())
           : null,
         _applyEntrySummary(oldAgg, newAgg),
       ]);
     } else {
-      const ref = db.ref('entries').push();
+      const ref = db.ref(_entNode(rest.type)).push();
       await Promise.all([
         ref.set({ ...rest, createdAt: Date.now() }),
         photos.length ? db.ref('entryPhotos/' + ref.key).set({ photos }) : null,
@@ -1077,11 +1145,11 @@ window.FB_API = {
   async deleteEntry(key) {
     let oldAgg = null;
     try {
-      const s = await db.ref('entries/' + key).once('value');
+      const s = await db.ref(_entPath(key)).once('value');
       const o = s.val();
       if (o) oldAgg = { type: o.type, site: o.site, amount: o.amount };
     } catch (e) {}
-    await db.ref('entries/' + key).remove();
+    await db.ref(_entPath(key)).remove();
     db.ref('entryPhotos/' + key).remove();
     await _applyEntrySummary(oldAgg, null);
   },
@@ -1102,7 +1170,7 @@ window.FB_API = {
     if (_pend.imageBase64) _pendPhotos.push(_pend.imageBase64);
     if (Array.isArray(_pend.extraPhotos)) _pend.extraPhotos.forEach(p => { if (p) _pendPhotos.push(p); });
     allocations.forEach(a => {
-      const ref = db.ref('entries').push();
+      const ref = db.ref(_entNode(updates.type)).push();
       batch.push(ref.set({
         type: updates.type, site: a.site, amount: a.amount,
         date: _pend.date || toToday(),
@@ -1149,11 +1217,22 @@ window.FB_API = {
 
 
   // 직원 저장
+  // 급여(salary)는 대표만 읽을 수 있는 staffPrivate에, 나머지는 staffData에 나눠 저장
   async saveStaff(data, key = null) {
+    const { salary, ...pub } = data;
+    const hasSalary = ('salary' in data);
     if (key) {
-      await db.ref('staffData/' + key).update(data);
+      const u = {};
+      Object.keys(pub).forEach(f => { u['staffData/' + key + '/' + f] = pub[f]; });
+      u['staffData/' + key + '/salary'] = null;   // 예전 위치에 남은 급여 제거
+      if (hasSalary) u['staffPrivate/' + key + '/salary'] = salary == null ? null : salary;
+      await db.ref().update(u);
     } else {
-      await db.ref('staffData').push(data);
+      const ref = db.ref('staffData').push();
+      const u = {};
+      u['staffData/' + ref.key] = pub;
+      if (hasSalary && salary != null) u['staffPrivate/' + ref.key + '/salary'] = salary;
+      await db.ref().update(u);
     }
   },
 
@@ -1209,7 +1288,7 @@ window.FB_API = {
 
     // 필드에 site 문자열이 복사된 노드들
     Object.entries(FB.entries || {}).forEach(([k, e]) => {
-      if (e && e.site === oldName) updates['entries/' + k + '/site'] = newName;
+      if (e && e.site === oldName) updates[_entPath(k) + '/site'] = newName;
     });
     Object.entries(FB.pending || {}).forEach(([k, p]) => {
       if (!p) return;
@@ -1235,11 +1314,13 @@ window.FB_API = {
       await moveNode('procData');
       await moveNode('photoData');
       await moveNode('renderData');
-      const sSnap = await db.ref('summary/bySite/' + oldKey).once('value');
-      const sVal = sSnap.val();
-      if (sVal != null) {
-        updates['summary/bySite/' + newKey] = { ...sVal, name: newName };
-        updates['summary/bySite/' + oldKey] = null;
+      if (window.AUTH?.role?.() === 'boss') {   // 합계(summary)는 대표만 읽을 수 있다
+        const sSnap = await db.ref('summary/bySite/' + oldKey).once('value');
+        const sVal = sSnap.val();
+        if (sVal != null) {
+          updates['summary/bySite/' + newKey] = { ...sVal, name: newName };
+          updates['summary/bySite/' + oldKey] = null;
+        }
       }
     } else if (FB._summary && FB._summary.bySite && FB._summary.bySite[newKey]) {
       updates['summary/bySite/' + newKey + '/name'] = newName;
