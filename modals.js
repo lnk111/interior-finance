@@ -50,14 +50,14 @@ function modalSiteRegister() {
     ${modalHeader('현장 등록', '신규 현장 정보를 입력하세요')}
     <div class="modal-body">
       ${window.scheduleAiEnabled && window.scheduleAiEnabled() ? `
-      <button type="button" onclick="scheduleAiOpenCamera()" style="width:calc(100% - 14px);max-width:360px;margin:0 auto;display:flex;height:130px;background:var(--surface-2);border:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:inherit;">
+      <button type="button" onclick="scheduleAiOpenCamera()" style="width:calc(100% - 14px);max-width:260px;margin:0 auto;display:flex;height:200px;background:var(--surface-2);border:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-family:inherit;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
         <span style="font-size:16px;font-weight:700;color:var(--ink);">일정표 등록</span>
       </button>
-      <button type="button" onclick="scheduleAiOpenGallery()" style="width:100%;background:none;border:0;margin:8px 0 0;padding:0;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;font-family:inherit;">갤러리에서 앨범 선택</button>
+      <button type="button" onclick="scheduleAiOpenGallery()" style="width:100%;background:none;border:0;margin:16px 0 0;padding:0;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer;font-family:inherit;">갤러리에서 앨범 선택</button>
       <input type="file" id="sched-ai-camera" accept="image/*" capture="environment" style="display:none" onchange="scheduleAiBegin(this)">
       <input type="file" id="sched-ai-gallery" accept="image/*" style="display:none" onchange="scheduleAiBegin(this)">
-      <div style="display:flex;align-items:center;gap:10px;margin:16px 0 14px;"><div style="flex:1;height:1px;background:var(--hair);"></div><span style="font-size:12px;color:var(--muted);">또는 직접 입력</span><div style="flex:1;height:1px;background:var(--hair);"></div></div>` : ''}
+      <div style="display:flex;align-items:center;gap:10px;margin:32px 0 28px;"><div style="flex:1;height:1px;background:var(--hair);"></div><span style="font-size:12px;color:var(--muted);">또는 직접 입력</span><div style="flex:1;height:1px;background:var(--hair);"></div></div>` : ''}
       <div class="field">
         <label class="field-label">현장명 <span class="req">*</span></label>
         <input class="input" id="site-reg-name" placeholder="예) 서초 래미안 32평">
