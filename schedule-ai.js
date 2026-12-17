@@ -49,7 +49,11 @@ window.scheduleAiBegin = async function (input) {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ image, mediaType: 'image/jpeg', today: _saToday(), phaseNames: (window.MOCK && window.MOCK.defaultSitePhases) || [] }),
     });
-    if (!res.ok) throw new Error('http ' + res.status);
+    if (!res.ok) {
+      let d = '';
+      try { const j = await res.json(); d = (j.detail || j.error || ''); } catch (e) {}
+      throw new Error('http ' + res.status + (d ? ' ' + d : ''));
+    }
     const out = await res.json();
     _sa.site = String(out.siteName || '').trim();
     _sa.items = (out.items || []).map(it => ({
@@ -65,7 +69,7 @@ window.scheduleAiBegin = async function (input) {
   } catch (e) {
     console.warn('[일정표 읽기 실패]', e && e.message);
     closeModal();
-    alert('일정표를 읽지 못했어요. 아무것도 저장되지 않았어요. 다시 찍어서 올리거나 "현장 추가"의 직접 입력으로 등록해주세요.');
+    alert('일정표를 읽지 못했어요. 아무것도 저장되지 않았어요. 다시 찍어서 올리거나 "현장 추가"의 직접 입력으로 등록해주세요.\n\n(오류 정보: ' + String((e && e.message) || e).slice(0, 160) + ')');
   }
 };
 

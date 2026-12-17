@@ -101,7 +101,11 @@ async function readSchedule(env, { image, mediaType, today, phaseNames }) {
       ] }],
     }),
   });
-  if (!res.ok) throw new Error('AI ' + res.status);
+  if (!res.ok) {
+    let t = '';
+    try { const j = await res.json(); t = (j.error && (j.error.type + ': ' + j.error.message)) || ''; } catch (e) {}
+    const err = new Error('AI ' + res.status); err.detail = ('AI ' + res.status + ' ' + t).slice(0, 200); throw err;
+  }
   const data = await res.json();
   const block = (data.content || []).find(b => b.type === 'tool_use');
   if (!block) throw new Error('no result');
@@ -132,7 +136,7 @@ export default {
       });
       return json(out, 200, origin);
     } catch (e) {
-      return json({ error: 'read-failed' }, 502, origin);
+      return json({ error: 'read-failed', detail: String((e && e.detail) || (e && e.message) || '').slice(0, 200) }, 502, origin);
     }
   },
 };
