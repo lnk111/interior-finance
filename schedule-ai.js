@@ -5,7 +5,7 @@
 // 미팅·실측 같은 일정(event)만 scheduleData에 저장. 현장 상태는 '계약완료', 연·월은 공사 시작일 기준으로 자동 설정(고객명·연도는 나중에 수정).
 
 // Worker 배포 후 주소를 여기에 넣는다 (README 참고). 비어 있으면 사진 등록 버튼은 숨겨진다.
-const SCHEDULE_AI_URL = '';
+const SCHEDULE_AI_URL = 'https://mf-schedule-reader.noisy-river-011e.workers.dev/';
 
 const _sa = { site: '', items: [], comment: '' };
 const _saEsc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
