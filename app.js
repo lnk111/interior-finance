@@ -1211,12 +1211,6 @@ function renderSites() {
       <div><h1 class="h-title" style="font-weight:600;">현장 관리</h1></div>
     </div>
     <div class="page-body">
-      ${window.scheduleAiEnabled && window.scheduleAiEnabled() ? `
-      <input type="file" id="sched-ai-file" accept="image/*" style="display:none;" onchange="scheduleAiBegin(this)">
-      <button onclick="scheduleAiPick()" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;margin:4px 0 14px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:17px;font-weight:700;font-family:inherit;cursor:pointer;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
-        일정표 사진으로 현장 등록
-      </button>` : ''}
       <div style="display:flex;align-items:center;justify-content:center;gap:28px;margin:4px 0 16px;">
         <button onclick="siteMonthShift(-1)" aria-label="이전 달" style="background:none;border:0;cursor:pointer;color:var(--faint);font-size:35px;line-height:1;padding:0 4px;font-family:inherit;">‹</button>
         <span style="font-size:25px;font-weight:700;color:var(--ink);min-width:70px;text-align:center;">${mo}월</span>

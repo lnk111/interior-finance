@@ -1,10 +1,10 @@
 // 머니플로우 — 일정표 사진으로 현장 등록
-// 현장 탭에서 일정표 사진을 찍어 올리면: AI가 읽음 → 확인 화면(현장명·공정·일정 수정) → 저장 시 현장 + 공정 + 달력 일정이 한 번에 만들어진다.
+// 현장 등록 창 맨 위 '일정표 등록'(카메라/갤러리)으로 사진을 올리면: AI가 읽음 → 확인 화면(현장명·공정·일정 수정) → 저장 시 현장 + 공정 + 달력 일정이 한 번에 만들어진다.
 // 저장 전에는 아무것도 만들지 않는다(읽기 실패·취소해도 흔적 없음).
 // 공정(phase)은 procData에만 저장 — 달력·현장관리의 월별 목록이 procData 기간을 이미 보여주므로 scheduleData에 또 넣으면 중복된다.
 // 미팅·실측 같은 일정(event)만 scheduleData에 저장. 현장 상태는 '계약완료', 연·월은 공사 시작일 기준으로 자동 설정(고객명·연도는 나중에 수정).
 
-// Worker 배포 후 주소를 여기에 넣는다 (README 참고). 비어 있으면 사진 등록 버튼은 숨겨진다.
+// Worker 배포 후 주소를 여기에 넣는다 (README 참고). 비어 있으면 사진 등록 카드는 숨겨진다.
 const SCHEDULE_AI_URL = 'https://mf-schedule-reader.noisy-river-011e.workers.dev/';
 
 const _sa = { site: '', items: [], comment: '' };
@@ -13,7 +13,8 @@ const _saDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
 const _saToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 window.scheduleAiEnabled = () => !!SCHEDULE_AI_URL;
-window.scheduleAiPick = () => document.getElementById('sched-ai-file')?.click();
+window.scheduleAiOpenCamera = () => document.getElementById('sched-ai-camera')?.click();
+window.scheduleAiOpenGallery = () => document.getElementById('sched-ai-gallery')?.click();
 
 // 사진을 긴 변 1600px JPEG로 줄인다 (전송량·AI 비용 절약, 글씨는 읽히는 크기 유지)
 async function _saShrink(file) {
@@ -34,7 +35,7 @@ function _saLoading() {
     </div>`);
 }
 
-// 현장 탭의 사진 선택(input change)에서 호출
+// 현장 등록 창의 사진 선택(input change)에서 호출
 window.scheduleAiBegin = async function (input) {
   const file = input && input.files && input.files[0];
   if (input) input.value = '';
@@ -59,12 +60,12 @@ window.scheduleAiBegin = async function (input) {
       note: String(it.note || ''), uncertain: !!it.uncertain,
     })).filter(it => it.name);
     _sa.comment = String(out.comment || '');
-    if (!_sa.items.length) { closeModal(); alert('사진에서 일정을 찾지 못했어요. 글씨가 잘 보이게 다시 찍어주세요. 또는 "현장추가"로 직접 등록할 수 있어요.'); return; }
+    if (!_sa.items.length) { closeModal(); alert('사진에서 일정을 찾지 못했어요. 글씨가 잘 보이게 다시 찍어주세요. 또는 "현장 추가"의 직접 입력으로 등록할 수 있어요.'); return; }
     _saReview();
   } catch (e) {
     console.warn('[일정표 읽기 실패]', e && e.message);
     closeModal();
-    alert('일정표를 읽지 못했어요. 아무것도 저장되지 않았어요. 다시 찍어서 올리거나 "현장추가"로 직접 등록해주세요.');
+    alert('일정표를 읽지 못했어요. 아무것도 저장되지 않았어요. 다시 찍어서 올리거나 "현장 추가"의 직접 입력으로 등록해주세요.');
   }
 };
 
